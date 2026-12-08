@@ -50,7 +50,7 @@ export function useStaffNotifications(branch: string) {
   const { data: allNotifications = [] } = useQuery<StaffNotification[]>({
     queryKey: ['/api/staff/notifications', branch],
     enabled: !!branch,
-    refetchInterval: 30_000,
+    refetchInterval: 120_000, // was 30s; every poll is DB transfer
   });
 
   const notifications = allNotifications.filter(n => !dismissedKeys.has(staffNotifKey(n)));
@@ -118,7 +118,7 @@ export function useAdminNotifications() {
 
   const { data: allNotifications = [] } = useQuery<AdminNotification[]>({
     queryKey: ["/api/admin/notifications"],
-    refetchInterval: 30_000,
+    refetchInterval: 120_000, // was 30s; every poll is DB transfer
   });
 
   const notifications = allNotifications.filter(n => !dismissedKeys.has(notifKey(n)));
@@ -179,7 +179,7 @@ export function useGuideNotifications() {
 
   const { data: allNotifications = [] } = useQuery<GuideNotification[]>({
     queryKey: ['/api/guide-notifications'],
-    refetchInterval: 60_000,
+    refetchInterval: 300_000, // was 60s
   });
 
   const notifications = allNotifications.filter(n => !dismissedKeys.has(guideNotifKey(n)));

@@ -1313,9 +1313,14 @@ function CleaningTab({ highlightId, highlightDate, highlightBranch }: { highligh
   };
   const isToday = selectedDate === todayStr;
 
-  const { data: allRecords = [], isLoading } = useCleaningInspections(
-    filterBranch ? { branch: filterBranch } : {}
-  );
+  // Only the selected day is shown, so only that day is loaded.
+  const dayStart = new Date(selectedDate + 'T00:00:00');
+  const dayEnd = new Date(selectedDate + 'T23:59:59.999');
+  const { data: allRecords = [], isLoading } = useCleaningInspections({
+    branch: filterBranch || undefined,
+    from: dayStart,
+    to: dayEnd,
+  });
 
   // Records for the selected date, filtered by inspection time
   const dayRecords = allRecords.filter(r => {
@@ -1946,7 +1951,7 @@ function ActivityTab() {
     queryFn: () =>
       fetch(`/api/admin/activity-log?branch=${encodeURIComponent(selectedBranch)}`, { credentials: 'include' })
         .then(r => r.json()),
-    refetchInterval: 30_000,
+    refetchInterval: 120_000, // was 30s; every poll is DB transfer
   });
 
   const typeConfig: Record<ActivityItem['activityType'], { label: string; icon: React.ReactNode; color: string }> = {

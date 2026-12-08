@@ -2,19 +2,27 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest, getAuthHeaders } from "@/lib/queryClient";
 import type { CleaningInspection, InsertCleaning, CleaningReply } from "@shared/schema";
 
-export function useCleaningInspections(filters?: { branch?: string; date?: string }) {
+// Ask only for the period a screen shows (from/to) and, when photos aren't needed, lite: true
+// (items keep just their status). Loading every record with photos costs DB transfer each time.
+export function useCleaningInspections(
+  filters?: { branch?: string; date?: string; from?: Date; to?: Date; lite?: boolean },
+  options?: { enabled?: boolean },
+) {
   const params = new URLSearchParams();
   if (filters?.branch) params.set("branch", filters.branch);
   if (filters?.date) params.set("date", filters.date);
+  if (filters?.from) params.set("from", filters.from.toISOString());
+  if (filters?.to) params.set("to", filters.to.toISOString());
+  if (filters?.lite) params.set("lite", "1");
   const qs = params.toString();
   return useQuery<CleaningInspection[]>({
-    queryKey: ["/api/cleaning", filters?.branch, filters?.date],
+    queryKey: ["/api/cleaning", filters?.branch, filters?.date, filters?.from?.toISOString(), filters?.to?.toISOString(), !!filters?.lite],
     queryFn: async () => {
       const res = await fetch(`/api/cleaning${qs ? `?${qs}` : ""}`, { headers: getAuthHeaders() });
       if (!res.ok) throw new Error(await res.text());
       return res.json();
     },
-    enabled: true,
+    enabled: options?.enabled ?? true,
   });
 }
 

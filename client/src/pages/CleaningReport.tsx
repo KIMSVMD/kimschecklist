@@ -75,7 +75,9 @@ export default function CleaningReport() {
     if (!authLoading && !adminStatus?.isAdmin) setLocation("/admin/login");
   }, [authLoading, adminStatus?.isAdmin, setLocation]);
 
-  const { data: records = [], isLoading } = useCleaningInspections();
+  // Lite records (statuses only, no photos) for the branch list and the weekly summary;
+  // the selected month's records with photos are loaded below for the item list.
+  const { data: records = [], isLoading } = useCleaningInspections({ lite: true });
 
   const allBranches = useMemo(
     () => [...new Set((records as any[]).map(r => r.branch))].sort(),
@@ -88,9 +90,14 @@ export default function CleaningReport() {
 
   const periodStart = new Date(year, month - 1, 1, 0, 0, 0, 0);
   const periodEnd = new Date(year, month, 0, 23, 59, 59, 999);
+  const { data: monthRecords = [], isLoading: monthLoading } = useCleaningInspections({
+    branch: branch === "전체" ? undefined : branch,
+    from: periodStart,
+    to: periodEnd,
+  });
 
   const filtered = useMemo(() => {
-    return (records as any[])
+    return (monthRecords as any[])
       .filter(r => branch === "전체" || r.branch === branch)
       .filter(r => {
         const d = new Date(r.createdAt);
@@ -102,7 +109,7 @@ export default function CleaningReport() {
         if (za !== zb) return za - zb;
         return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
       });
-  }, [records, branch, year, month]);
+  }, [monthRecords, branch, year, month]);
 
   // Per-week progress + score summary for the selected branch + month.
   const weeklySummary = useMemo(() => {
@@ -142,7 +149,7 @@ export default function CleaningReport() {
     if (month === 12) { setYear(y => y + 1); setMonth(1); } else setMonth(m => m + 1);
   };
 
-  if (authLoading || !adminStatus?.isAdmin || isLoading) {
+  if (authLoading || !adminStatus?.isAdmin || isLoading || monthLoading) {
     return <div style={{ padding: 40, fontSize: 14 }}>불러오는 중...</div>;
   }
 

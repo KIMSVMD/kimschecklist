@@ -13,7 +13,7 @@ export function useCleaningDrafts(branch: string, options?: { enabled?: boolean 
       return res.json();
     },
     enabled: (options?.enabled ?? true) && !!branch,
-    refetchInterval: 5000,
+    refetchInterval: 30_000, // was 5s; every poll is DB transfer
     refetchIntervalInBackground: false,
   });
 }
