@@ -1,6 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
+import { storage, type CleaningInspectionFilters } from "./storage";
 import { db } from "./db";
 import { api } from "../shared/routes";
 import { insertGuideSchema, insertProductSchema, insertCleaningSchema, insertCleaningMonitoringFeedbackSchema, insertCleaningDraftSchema, insertCleaningItemGuideSchema, staffScoreNotifications } from "../shared/schema";
@@ -356,11 +356,19 @@ export async function registerRoutes(
   });
 
   // Cleaning inspection routes
+  // Optional filters keep transfer down: from/to (ISO times) limit the period, lite=1 drops photos.
   app.get('/api/cleaning', async (req, res) => {
     try {
-      const filters: { branch?: string; date?: string } = {};
+      const filters: CleaningInspectionFilters = {};
       if (req.query.branch) filters.branch = req.query.branch as string;
       if (req.query.date) filters.date = req.query.date as string;
+      for (const key of ['from', 'to'] as const) {
+        if (!req.query[key]) continue;
+        const d = new Date(req.query[key] as string);
+        if (isNaN(d.getTime())) return res.status(400).json({ message: `invalid ${key}` });
+        filters[key] = d;
+      }
+      if (req.query.lite === '1') filters.lite = true;
       const rows = await storage.getCleaningInspections(filters);
       res.json(rows);
     } catch (err) {
@@ -584,14 +592,10 @@ export async function registerRoutes(
 
   // Checklist routes
   app.get(api.checklists.list.path, async (req, res) => {
-    const lists = await storage.getChecklists();
-    let filtered = lists;
-    if (req.query.branch) {
-      filtered = filtered.filter(c => c.branch === req.query.branch);
-    }
-    if (req.query.category) {
-      filtered = filtered.filter(c => c.category === req.query.category);
-    }
+    const filtered = await storage.getChecklists({
+      branch: req.query.branch ? String(req.query.branch) : undefined,
+      category: req.query.category ? String(req.query.category) : undefined,
+    });
     res.json(filtered);
   });
 

@@ -1,6 +1,8 @@
 import { db } from "./db";
-import { checklists, guides, products, cleaningInspections, cleaningReplies, checklistReplies, staffScoreNotifications, cleaningMonitoringFeedback, cleaningDrafts, cleaningItemGuides, branchAccessCodes, type Checklist, type InsertChecklist, type Guide, type InsertGuide, type Product, type InsertProduct, type CleaningInspection, type InsertCleaning, type CleaningReply, type InsertCleaningReply, type ChecklistReply, type InsertChecklistReply, type CleaningMonitoringFeedback, type InsertCleaningMonitoringFeedback, type CleaningDraft, type InsertCleaningDraft, type CleaningItemGuide, type InsertCleaningItemGuide } from "../shared/schema";
-import { desc, eq, asc, gte, and, sql, isNotNull } from "drizzle-orm";
+import { checklists, guides, products, cleaningInspections, cleaningReplies, checklistReplies, staffScoreNotifications, cleaningMonitoringFeedback, cleaningDrafts, cleaningItemGuides, branchAccessCodes, type Checklist, type InsertChecklist, type Guide, type InsertGuide, type Product, type InsertProduct, type CleaningInspection, type InsertCleaning, type CleaningReply, type InsertCleaningReply, type ChecklistReply, type InsertChecklistReply, type CleaningMonitoringFeedback, type InsertCleaningMonitoringFeedback, type CleaningDraft, type InsertCleaningDraft, type CleaningItemData, type CleaningItemGuide, type InsertCleaningItemGuide } from "../shared/schema";
+import { desc, eq, asc, gte, lte, and, sql, isNotNull, getTableColumns, type SQL } from "drizzle-orm";
+
+export type CleaningInspectionFilters = { branch?: string; date?: string; from?: Date; to?: Date; lite?: boolean };
 
 function filterGuidesByDate(rows: Guide[], year?: number, month?: number): Guide[] {
   if (!year || !month) return rows;
@@ -53,7 +55,7 @@ export type AdminNotification = {
 };
 
 export interface IStorage {
-  getChecklists(): Promise<Checklist[]>;
+  getChecklists(filters?: { branch?: string; category?: string }): Promise<Checklist[]>;
   getChecklist(id: number): Promise<Checklist | undefined>;
   createChecklist(checklist: InsertChecklist): Promise<Checklist>;
   updateChecklist(id: number, data: Partial<InsertChecklist>): Promise<Checklist | undefined>;
@@ -74,7 +76,7 @@ export interface IStorage {
   createProduct(product: InsertProduct): Promise<Product>;
   updateProductFiles(id: number, fileUrls: string[]): Promise<Product>;
   deleteProduct(id: number): Promise<void>;
-  getCleaningInspections(filters?: { branch?: string; date?: string }): Promise<CleaningInspection[]>;
+  getCleaningInspections(filters?: CleaningInspectionFilters): Promise<CleaningInspection[]>;
   findCleaningPhotoHash(hash: string): Promise<{ branch: string; zone: string; item: string; slot: "before" | "after"; createdAt: Date } | null>;
   getCleaningMonitoringFeedback(filters?: { branch?: string; year?: number; month?: number }): Promise<CleaningMonitoringFeedback[]>;
   upsertCleaningMonitoringFeedback(data: InsertCleaningMonitoringFeedback): Promise<CleaningMonitoringFeedback>;
@@ -100,8 +102,13 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
-  async getChecklists(): Promise<Checklist[]> {
-    return await db.select().from(checklists).orderBy(desc(checklists.createdAt));
+  async getChecklists(filters?: { branch?: string; category?: string }): Promise<Checklist[]> {
+    // Filter in the DB so only the requested branch/category rows leave it (DB transfer is billed).
+    const conds: SQL[] = [];
+    if (filters?.branch) conds.push(eq(checklists.branch, filters.branch));
+    if (filters?.category) conds.push(eq(checklists.category, filters.category));
+    const query = db.select().from(checklists).orderBy(desc(checklists.createdAt));
+    return conds.length > 0 ? await query.where(and(...conds)) : await query;
   }
 
   async getChecklist(id: number): Promise<Checklist | undefined> {
@@ -238,23 +245,36 @@ export class DatabaseStorage implements IStorage {
     await db.delete(products).where(eq(products.id, id));
   }
 
-  async getCleaningInspections(filters?: { branch?: string; date?: string }): Promise<CleaningInspection[]> {
-    let query = db.select().from(cleaningInspections).orderBy(desc(cleaningInspections.createdAt));
+  async getCleaningInspections(filters?: CleaningInspectionFilters): Promise<CleaningInspection[]> {
+    const conds: SQL[] = [];
     if (filters?.branch) {
-      const rows = await db.select().from(cleaningInspections)
-        .where(
-          filters.date
-            ? and(eq(cleaningInspections.branch, filters.branch), gte(cleaningInspections.createdAt, new Date(filters.date)))
-            : eq(cleaningInspections.branch, filters.branch)
-        )
-        .orderBy(desc(cleaningInspections.createdAt));
-      return rows;
+      conds.push(eq(cleaningInspections.branch, filters.branch));
+      if (filters.date) conds.push(gte(cleaningInspections.createdAt, new Date(filters.date)));
     }
-    return query;
+    if (filters?.from) conds.push(gte(cleaningInspections.createdAt, filters.from));
+    if (filters?.to) conds.push(lte(cleaningInspections.createdAt, filters.to));
+    // lite: each item keeps only its status (no photos/memo) — enough for scores, counts and the
+    // Excel export, at a fraction of the size. The stripping happens in the DB, so the photo data
+    // never leaves it.
+    const columns = filters?.lite
+      ? {
+          ...getTableColumns(cleaningInspections),
+          items: sql<Record<string, CleaningItemData> | null>`(
+            select jsonb_object_agg(e.key, jsonb_build_object('status', e.value->'status'))
+            from jsonb_each(${cleaningInspections.items}) as e
+          )`.as("items"),
+        }
+      : getTableColumns(cleaningInspections);
+    const query = db.select(columns).from(cleaningInspections).orderBy(desc(cleaningInspections.createdAt));
+    return (conds.length > 0 ? await query.where(and(...conds)) : await query) as CleaningInspection[];
   }
 
   async findCleaningPhotoHash(hash: string): Promise<{ branch: string; zone: string; item: string; slot: "before" | "after"; createdAt: Date } | null> {
-    const rows = await db.select().from(cleaningInspections);
+    // Only rows whose items text contains the hash leave the DB (usually none), instead of every
+    // record on every photo upload. The exact item/slot check below stays the same.
+    if (!/^[0-9a-f]{16,128}$/i.test(hash)) return null;
+    const rows = await db.select().from(cleaningInspections)
+      .where(sql`${cleaningInspections.items}::text like ${"%" + hash + "%"}`);
     for (const row of rows) {
       const items = (row.items as Record<string, any>) || {};
       for (const [itemName, data] of Object.entries(items)) {

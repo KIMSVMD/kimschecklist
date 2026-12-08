@@ -188,11 +188,15 @@ export default function CleaningChecklist() {
   const canSubmit = allChecked && itemsMissingPhotos.length === 0;
   const issueCount = Object.values(itemData).filter(v => v.status === "issue").length;
 
-  const { data: branchRecords = [] } = useCleaningInspections(branch ? { branch } : {});
   const weekStart = getMondayOfWeek(new Date());
   const weekEnd = new Date(weekStart);
   weekEnd.setDate(weekEnd.getDate() + 6);
   weekEnd.setHours(23, 59, 59, 999);
+  // This week's zone scores only need each item's status: lite records for this branch and week.
+  const { data: branchRecords = [] } = useCleaningInspections(
+    { branch, from: weekStart, to: weekEnd, lite: true },
+    { enabled: !!branch },
+  );
   const currentMonthWeek = getCurrentMonthWeek();
 
   const zoneScores: Record<string, number | null> = {};
