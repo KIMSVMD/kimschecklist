@@ -1388,6 +1388,8 @@ function getMondayOfWeek(d: Date) {
 }
 
 const CLEANING_TREND_WEEKS = 8;
+// The Excel export shows every week from 10월 3주차 (week of 2026-10-12) on.
+const CLEANING_EXCEL_FIRST_MONDAY = new Date(2026, 9, 12);
 const CLEANING_ZONES = ['공통', '농산', '축산', '수산', '공산'];
 
 // 달성율 = completion only: the 5 zones together make up 100%, each worth 20, counted as soon as
@@ -1434,7 +1436,14 @@ function CleaningManager() {
   const [expandedBranch, setExpandedBranch] = useState<string | null>(null);
   const [scoreWeekStart, setScoreWeekStart] = useState(() => getMondayOfWeek(new Date()));
   const { toast } = useToast();
-  const { data: records = [], isLoading } = useCleaningInspections();
+  // Scores, the trend chart and the Excel export only need each item's status, so load the lite
+  // records (no photos) from the earliest week any of them shows. 사진 확인 loads its own week.
+  const recordsFrom = useMemo(() => {
+    const trendStart = getMondayOfWeek(new Date());
+    trendStart.setDate(trendStart.getDate() - (CLEANING_TREND_WEEKS - 1) * 7);
+    return new Date(Math.min(CLEANING_EXCEL_FIRST_MONDAY.getTime(), trendStart.getTime(), scoreWeekStart.getTime()));
+  }, [scoreWeekStart]);
+  const { data: records = [], isLoading } = useCleaningInspections({ from: recordsFrom, lite: true });
 
   // Full branch list (not just branches that already submitted something) so an admin
   // can select a branch that hasn't checked in yet — same list the 모니터링 피드백
@@ -1530,9 +1539,8 @@ function CleaningManager() {
       const weekInfo = (monday: Date) => { const w = getMonthWeekLabel(monday); return { year: w.year, month: w.month, n: w.week }; };
       const lastMonday = getMondayOfWeek(scoreWeekStart);
       // Every week from 10월 3주차 (week of 2026-10-12) up to the selected one, oldest first.
-      const FIRST_SHOWN_MONDAY = new Date(2026, 9, 12);
       const shown: Date[] = [];
-      for (let mon = FIRST_SHOWN_MONDAY; mon <= lastMonday; mon = addDays(mon, 7)) shown.push(mon);
+      for (let mon = CLEANING_EXCEL_FIRST_MONDAY; mon <= lastMonday; mon = addDays(mon, 7)) shown.push(mon);
       if (shown.length === 0) shown.push(lastMonday);
       const cur = weekInfo(lastMonday);
 
@@ -1751,7 +1759,7 @@ function CleaningManager() {
       </div>
 
       {cleaningSubTab === 'photos' ? (
-        <CleaningPhotoReview records={records} branches={branches} />
+        <CleaningPhotoReview branches={branches} />
       ) : cleaningSubTab === 'monitoring' ? (
         <CleaningMonitoringManager />
       ) : cleaningSubTab === 'guide' ? (
@@ -1878,7 +1886,7 @@ function CleaningManager() {
   );
 }
 
-function CleaningPhotoReview({ records, branches }: { records: any[]; branches: string[] }) {
+function CleaningPhotoReview({ branches }: { branches: string[] }) {
   const [branch, setBranch] = useState(branches[0] || '');
   const [zoneFilter, setZoneFilter] = useState('전체');
   const [weekStart, setWeekStart] = useState(() => getMondayOfWeek(new Date()));
@@ -1898,6 +1906,9 @@ function CleaningPhotoReview({ records, branches }: { records: any[]; branches: 
     const now = new Date();
     return now >= weekStart && now <= weekEnd;
   }, [weekStart, weekEnd]);
+
+  // Only the selected branch's week, with photos.
+  const { data: records = [] } = useCleaningInspections({ branch, from: weekStart, to: weekEnd }, { enabled: !!branch });
 
   const weekRecords = useMemo(() => {
     return records

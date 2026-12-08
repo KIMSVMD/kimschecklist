@@ -388,8 +388,11 @@ export default function StaffDashboard() {
   const vmRanking = buildRanking(item => (item as any).adminScore as number | null);
   const qualityRanking = buildRanking(item => (item as any).qualityAdminScore as number | null);
 
+  // Only the chosen branch's selected week is shown, so only that is loaded (nothing before a
+  // branch is chosen).
   const { data: cleaningRecords = [], isLoading: cleaningLoading } = useCleaningInspections(
-    filterBranch ? { branch: filterBranch } : {}
+    { branch: filterBranch, from: currentWeekRange?.start, to: currentWeekRange?.end },
+    { enabled: !!filterBranch },
   );
 
   // Live in-progress zone snapshots — someone else's photos as they're uploaded,
