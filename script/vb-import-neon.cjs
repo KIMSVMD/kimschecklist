@@ -55,8 +55,8 @@ const SKIP = new Set(["playing_with_neon", "user_sessions"]); // Neon sample tab
         if (type === "json" || type === "jsonb") return JSON.stringify(v);
         return v;
       };
-      for (let i = 0; i < rows.length; i += 200) {
-        const chunk = rows.slice(i, i + 200);
+      for (let i = 0; i < rows.length; i += 25) { // small batches: one large batch stalled on upload (2026-12-09)
+        const chunk = rows.slice(i, i + 25);
         const params = [];
         const tuples = chunk.map(row => `(${cols.map(col => { params.push(val(col, row[col])); return `$${params.length}`; }).join(", ")})`);
         await c.query(`insert into public."${t}" (${cols.map(x => `"${x}"`).join(", ")}) values ${tuples.join(", ")}`, params);
