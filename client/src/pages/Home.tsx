@@ -148,6 +148,17 @@ export default function Home() {
         </Link>
       </header>
 
+      {/* Moving notice: this Render copy is being replaced by the NoA Vibe address below. */}
+      <a
+        href="https://kims-vm.noavibe.app/"
+        className="block text-center text-white no-underline md:text-[18px] text-[15px] md:py-4 py-3 px-4"
+        style={{ backgroundColor: '#006341', fontFamily: "'Pretendard', 'Noto Sans KR', sans-serif", fontWeight: 600, letterSpacing: '-0.02em' }}
+        data-testid="banner-new-address"
+      >
+        📢 주소가 바뀌었어요. 바뀐 주소로 접속해주세요 →{' '}
+        <span className="underline break-all">https://kims-vm.noavibe.app/</span>
+      </a>
+
       {/* Main content */}
       <main className="flex flex-col items-center justify-center flex-1 pb-20 md:pb-0 px-4 md:px-0">
         <div className="flex flex-col items-center w-full md:w-auto">
