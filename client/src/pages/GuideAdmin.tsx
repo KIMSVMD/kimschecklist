@@ -17,6 +17,7 @@ import { queryClient } from "@/lib/queryClient";
 import { ZONE_ITEMS } from "@/lib/cleaning-items";
 import { calcCleaningScore, scoreColor, computeAbsoluteGrade, gradeColor } from "@/lib/scoring";
 import { PhotoThumbnail } from "@/components/PhotoLightbox";
+import { PowerMeterManager } from "@/components/PowerMeterManager";
 import type { Guide, CleaningItemGuide } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
@@ -47,6 +48,7 @@ import {
   Ruler,
   MapPin as MapPinIcon,
   Droplets,
+  Zap,
   AlertCircle,
 } from "lucide-react";
 import {
@@ -2518,7 +2520,7 @@ export default function GuideAdmin() {
   const updateMutation = useUpdateGuide();
   const deleteMutation = useDeleteGuide();
 
-  const [activeTab, setActiveTab] = useState<'guides' | 'products' | 'cleaning'>('guides');
+  const [activeTab, setActiveTab] = useState<'guides' | 'products' | 'cleaning' | 'power'>('guides');
   const [productSubTab, setProductSubTab] = useState<'vm' | 'quality'>('vm');
   const [guideCategory, setGuideCategory] = useState<string>('전체');
   const [guideTypeFilter, setGuideTypeFilter] = useState<'vm' | 'ad' | 'quality'>('vm');
@@ -2693,30 +2695,39 @@ export default function GuideAdmin() {
         <div className="flex gap-2 px-4 md:px-[50px] py-2.5 bg-muted/50 border-b border-border">
           <button
             onClick={() => setActiveTab('guides')}
-            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-base transition-all ${
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm md:text-base whitespace-nowrap transition-all ${
               activeTab === 'guides' ? 'bg-white text-primary shadow-sm' : 'bg-transparent text-muted-foreground hover:bg-white/60'
             }`}
             data-testid="tab-guides"
           >
-            <BookOpen className="w-5 h-5" /> 가이드 관리
+            <BookOpen className="hidden md:block w-5 h-5" /> 가이드 관리
           </button>
           <button
             onClick={() => setActiveTab('products')}
-            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-base transition-all ${
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm md:text-base whitespace-nowrap transition-all ${
               activeTab === 'products' ? 'bg-white text-primary shadow-sm' : 'bg-transparent text-muted-foreground hover:bg-white/60'
             }`}
             data-testid="tab-products"
           >
-            <Package className="w-5 h-5" /> 상품 관리
+            <Package className="hidden md:block w-5 h-5" /> 상품 관리
           </button>
           <button
             onClick={() => setActiveTab('cleaning')}
-            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-base transition-all ${
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm md:text-base whitespace-nowrap transition-all ${
               activeTab === 'cleaning' ? 'bg-white text-primary shadow-sm' : 'bg-transparent text-muted-foreground hover:bg-white/60'
             }`}
             data-testid="tab-cleaning"
           >
-            <Droplets className="w-5 h-5" /> 청소 관리
+            <Droplets className="hidden md:block w-5 h-5" /> 청소 관리
+          </button>
+          <button
+            onClick={() => setActiveTab('power')}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm md:text-base whitespace-nowrap transition-all ${
+              activeTab === 'power' ? 'bg-white text-primary shadow-sm' : 'bg-transparent text-muted-foreground hover:bg-white/60'
+            }`}
+            data-testid="tab-power"
+          >
+            <Zap className="hidden md:block w-5 h-5" /> 전력량 관리
           </button>
         </div>
 
@@ -2740,7 +2751,9 @@ export default function GuideAdmin() {
         )}
 
         <div className="flex-1 overflow-y-auto px-4 md:px-[50px] pt-4 pb-6 space-y-4 w-full">
-          {activeTab === 'cleaning' ? (
+          {activeTab === 'power' ? (
+            <PowerMeterManager />
+          ) : activeTab === 'cleaning' ? (
             <CleaningManager />
           ) : activeTab === 'products' ? (
             <div className="space-y-4">

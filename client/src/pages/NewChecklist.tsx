@@ -10,8 +10,10 @@ import { QualityBulkChecklist } from "@/pages/QualityBulkChecklist";
 import {
   Package, Camera, CheckCircle2, XCircle,
   Image as ImageIcon, Loader2, ChevronRight, ChevronLeft, Droplets,
-  FileText, Paperclip,
+  FileText, Paperclip, Zap,
 } from "lucide-react";
+import { POWER_METER_BRANCHES } from "@shared/power-meter";
+import { PowerMeterEntry } from "@/components/PowerMeterEntry";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
@@ -121,10 +123,10 @@ export default function NewChecklist() {
   const [branch, setBranch] = useState(() => {
     try { return sessionStorage.getItem('newChecklistBranch') || ''; } catch { return ''; }
   });
-  const [activeTab, setActiveTab] = useState<'vm' | 'quality' | 'cleaning'>(() => {
+  const [activeTab, setActiveTab] = useState<'vm' | 'quality' | 'cleaning' | 'power'>(() => {
     try {
       const s = sessionStorage.getItem('newChecklistActiveTab');
-      if (s === 'vm' || s === 'quality' || s === 'cleaning') return s;
+      if (s === 'vm' || s === 'quality' || s === 'cleaning' || s === 'power') return s;
     } catch {}
     return 'vm';
   });
@@ -215,9 +217,15 @@ export default function NewChecklist() {
     setNotes('');
   };
 
-  const handleTabChange = (tab: 'vm' | 'quality' | 'cleaning') => {
+  // 전력량 is hidden except for the stores listed in POWER_METER_BRANCHES (shared/schema.ts).
+  const powerEnabled = POWER_METER_BRANCHES.includes(branch);
+  useEffect(() => {
+    if (activeTab === 'power' && branch && !powerEnabled) setActiveTab('vm');
+  }, [activeTab, branch, powerEnabled]);
+
+  const handleTabChange = (tab: 'vm' | 'quality' | 'cleaning' | 'power') => {
     setActiveTab(tab);
-    if (tab !== 'cleaning') resetVm();
+    if (tab !== 'cleaning' && tab !== 'power') resetVm();
   };
 
   // ── History-sync for stage navigation ────────────────────────────────────
@@ -251,7 +259,7 @@ export default function NewChecklist() {
 
   // Actual stage transition (shared by both browser & in-app back)
   const goBackOneStage = useCallback(() => {
-    if (activeTab === 'cleaning' || vmStage === 'category') {
+    if (activeTab === 'cleaning' || activeTab === 'power' || vmStage === 'category') {
       setLocation('/');
     } else if (vmStage === 'group') {
       setVmStage('category');
@@ -318,7 +326,7 @@ export default function NewChecklist() {
               >
                 진열(+광고)
                 {pendingGuideNotifs.length > 0 && (
-                  <span className="absolute top-0 right-1.5 min-w-[16px] h-4 px-0.5 rounded-full bg-red-500 text-white text-[9px] font-black flex items-center justify-center leading-none">
+                  <span className={`absolute ${powerEnabled ? '-top-3 right-0' : 'top-0 right-1.5'} min-w-[16px] h-4 px-0.5 rounded-full bg-red-500 text-white text-[9px] font-black flex items-center justify-center leading-none`}>
                     {pendingGuideNotifs.length}
                   </span>
                 )}
@@ -333,7 +341,7 @@ export default function NewChecklist() {
               >
                 품질
                 {pendingQualityGuideNotifs.length > 0 && (
-                  <span className="absolute top-0 right-1.5 min-w-[16px] h-4 px-0.5 rounded-full bg-red-500 text-white text-[9px] font-black flex items-center justify-center leading-none">
+                  <span className={`absolute ${powerEnabled ? '-top-3 right-0' : 'top-0 right-1.5'} min-w-[16px] h-4 px-0.5 rounded-full bg-red-500 text-white text-[9px] font-black flex items-center justify-center leading-none`}>
                     {pendingQualityGuideNotifs.length}
                   </span>
                 )}
@@ -348,6 +356,18 @@ export default function NewChecklist() {
               >
                 <Droplets className="w-3.5 h-3.5" /> 청소
               </button>
+              {powerEnabled && (
+                <button
+                  onClick={() => handleTabChange('power')}
+                  className={`flex-1 flex items-center justify-center gap-1 pb-3 pt-0 text-sm transition-all whitespace-nowrap border-b-2 -mb-px ${
+                    activeTab === 'power' ? 'border-black text-black' : 'border-transparent text-muted-foreground'
+                  }`}
+                  style={{ fontFamily: "'Pretendard', sans-serif", fontWeight: activeTab === 'power' ? 700 : 500 }}
+                  data-testid="tab-new-power"
+                >
+                  <Zap className="w-3.5 h-3.5" /> 전력량
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -387,7 +407,14 @@ export default function NewChecklist() {
 
           {branchVerified && <AnimatePresence mode="wait">
 
-            {activeTab === 'quality' ? (
+            {activeTab === 'power' && powerEnabled ? (
+              /* 전력량 tab — only for stores in POWER_METER_BRANCHES */
+              <motion.div key={`power-${branch}`}
+                initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
+              >
+                <PowerMeterEntry branch={branch} />
+              </motion.div>
+            ) : activeTab === 'quality' ? (
               /* Quality tab — 카테고리별 일괄 점검 */
               <motion.div
                 key="quality"

@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, timestamp, jsonb, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, timestamp, jsonb, boolean, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -260,3 +260,30 @@ export const staffScoreNotifications = pgTable("staff_score_notifications", {
 });
 
 export type StaffScoreNotification = typeof staffScoreNotifications.$inferSelect;
+
+// ── 전력량 (power meter) ─────────────────────────────────────────────────────
+export { POWER_METER_BRANCHES, koreaToday } from "./power-meter";
+
+// One row per branch per day: the reading of each meter, in order (index 0 = 1번 계량기).
+// readingDate is the Korea-time calendar day, 'YYYY-MM-DD'. Saving again on the same day overwrites it.
+export const powerMeterReadings = pgTable("power_meter_readings", {
+  id: serial("id").primaryKey(),
+  branch: text("branch").notNull(),
+  readingDate: text("reading_date").notNull(),
+  meters: jsonb("meters").$type<number[]>().notNull(),
+  staffName: text("staff_name"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (t) => [uniqueIndex("power_meter_readings_branch_date_idx").on(t.branch, t.readingDate)]);
+
+export const insertPowerMeterReadingSchema = z.object({
+  branch: z.string().min(1),
+  readingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "날짜 형식이 올바르지 않습니다"),
+  meters: z.array(z.number().finite().nonnegative("계량기 숫자는 0 이상이어야 합니다"))
+    .min(1, "계량기를 1개 이상 입력해주세요").max(50),
+  staffName: z.string().max(50).nullish(),
+});
+
+export type InsertPowerMeterReading = z.infer<typeof insertPowerMeterReadingSchema>;
+export type PowerMeterReading = typeof powerMeterReadings.$inferSelect;
+

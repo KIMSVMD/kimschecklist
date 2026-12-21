@@ -2,7 +2,7 @@ import type { MiniApp, Request, Response, NextFunction } from "./http-shim";
 import { storage, type CleaningInspectionFilters } from "./storage";
 import { db } from "./db";
 import { api } from "../shared/routes";
-import { insertGuideSchema, insertProductSchema, insertCleaningSchema, insertCleaningMonitoringFeedbackSchema, insertCleaningDraftSchema, insertCleaningItemGuideSchema, staffScoreNotifications } from "../shared/schema";
+import { insertGuideSchema, insertProductSchema, insertCleaningSchema, insertCleaningMonitoringFeedbackSchema, insertCleaningDraftSchema, insertCleaningItemGuideSchema, staffScoreNotifications, insertPowerMeterReadingSchema, POWER_METER_BRANCHES, koreaToday } from "../shared/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { z } from "zod";
 import jwt from "jsonwebtoken";
@@ -887,6 +887,48 @@ export function registerRoutes(app: MiniApp): void {
       } else {
         res.status(500).json({ message: "Internal server error" });
       }
+    }
+  });
+
+  // ── 전력량 ────────────────────────────────────────────────────────────────
+  // Stores read their own recent readings (to prefill meter count / compare with yesterday);
+  // admins read any range. Dates are Korea-time 'YYYY-MM-DD'.
+  app.get('/api/power-meter', async (req, res) => {
+    try {
+      const { branch, from, to } = req.query;
+      const isDate = (v?: string) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v);
+      if (!isDate(from) || !isDate(to)) return res.status(400).json({ message: "Invalid date" });
+      if (!verifyAdminToken(req) && !branch) return res.status(400).json({ message: "branch is required" });
+      res.json(await storage.getPowerMeterReadings({ branch, from, to }));
+    } catch (err) {
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Stores may save only today's reading and only if their branch has 전력량 turned on;
+  // admins may save/correct any branch and day.
+  app.put('/api/power-meter', async (req, res) => {
+    try {
+      const input = insertPowerMeterReadingSchema.parse(req.body);
+      if (!verifyAdminToken(req)) {
+        if (!POWER_METER_BRANCHES.includes(input.branch)) return res.status(403).json({ message: "이 점포는 전력량 입력이 열려 있지 않습니다" });
+        if (input.readingDate !== koreaToday()) return res.status(403).json({ message: "오늘 날짜만 입력할 수 있습니다" });
+      }
+      res.json(await storage.upsertPowerMeterReading(input));
+    } catch (err) {
+      if (err instanceof z.ZodError) res.status(400).json({ message: err.errors[0].message });
+      else res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.delete('/api/power-meter/:id', requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
+      if (!(await storage.deletePowerMeterReading(id))) return res.status(404).json({ message: "Not found" });
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ message: "Internal server error" });
     }
   });
 

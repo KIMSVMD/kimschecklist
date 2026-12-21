@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { checklists, guides, products, cleaningInspections, cleaningReplies, checklistReplies, staffScoreNotifications, cleaningMonitoringFeedback, cleaningDrafts, cleaningItemGuides, branchAccessCodes, type Checklist, type InsertChecklist, type Guide, type InsertGuide, type Product, type InsertProduct, type CleaningInspection, type InsertCleaning, type CleaningReply, type InsertCleaningReply, type ChecklistReply, type InsertChecklistReply, type CleaningMonitoringFeedback, type InsertCleaningMonitoringFeedback, type CleaningDraft, type InsertCleaningDraft, type CleaningItemData, type CleaningItemGuide, type InsertCleaningItemGuide } from "../shared/schema";
+import { checklists, guides, products, cleaningInspections, cleaningReplies, checklistReplies, staffScoreNotifications, cleaningMonitoringFeedback, cleaningDrafts, cleaningItemGuides, branchAccessCodes, powerMeterReadings, type PowerMeterReading, type InsertPowerMeterReading, type Checklist, type InsertChecklist, type Guide, type InsertGuide, type Product, type InsertProduct, type CleaningInspection, type InsertCleaning, type CleaningReply, type InsertCleaningReply, type ChecklistReply, type InsertChecklistReply, type CleaningMonitoringFeedback, type InsertCleaningMonitoringFeedback, type CleaningDraft, type InsertCleaningDraft, type CleaningItemData, type CleaningItemGuide, type InsertCleaningItemGuide } from "../shared/schema";
 import { desc, eq, asc, gte, lte, and, sql, isNotNull, getTableColumns, type SQL } from "drizzle-orm";
 
 export type CleaningInspectionFilters = { branch?: string; date?: string; from?: Date; to?: Date; lite?: boolean };
@@ -99,6 +99,9 @@ export interface IStorage {
   addChecklistReply(data: InsertChecklistReply): Promise<ChecklistReply>;
   getAdminNotifications(): Promise<AdminNotification[]>;
   getStaffNotifications(branch: string): Promise<StaffNotification[]>;
+  getPowerMeterReadings(filters: { branch?: string; from?: string; to?: string }): Promise<PowerMeterReading[]>;
+  upsertPowerMeterReading(data: InsertPowerMeterReading): Promise<PowerMeterReading>;
+  deletePowerMeterReading(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -756,6 +759,33 @@ export class DatabaseStorage implements IStorage {
       .where(eq(checklists.id, id))
       .returning();
     return updated;
+  }
+
+  // 전력량: dates are 'YYYY-MM-DD' text, so string comparison orders them correctly.
+  async getPowerMeterReadings(filters: { branch?: string; from?: string; to?: string }): Promise<PowerMeterReading[]> {
+    const conds: SQL[] = [];
+    if (filters.branch) conds.push(eq(powerMeterReadings.branch, filters.branch));
+    if (filters.from) conds.push(gte(powerMeterReadings.readingDate, filters.from));
+    if (filters.to) conds.push(lte(powerMeterReadings.readingDate, filters.to));
+    return await db.select().from(powerMeterReadings)
+      .where(conds.length ? and(...conds) : undefined)
+      .orderBy(asc(powerMeterReadings.branch), asc(powerMeterReadings.readingDate));
+  }
+
+  async upsertPowerMeterReading(data: InsertPowerMeterReading): Promise<PowerMeterReading> {
+    const [row] = await db.insert(powerMeterReadings)
+      .values({ branch: data.branch, readingDate: data.readingDate, meters: data.meters, staffName: data.staffName ?? null })
+      .onConflictDoUpdate({
+        target: [powerMeterReadings.branch, powerMeterReadings.readingDate],
+        set: { meters: data.meters, staffName: data.staffName ?? null, updatedAt: new Date() },
+      })
+      .returning();
+    return row;
+  }
+
+  async deletePowerMeterReading(id: number): Promise<boolean> {
+    const rows = await db.delete(powerMeterReadings).where(eq(powerMeterReadings.id, id)).returning({ id: powerMeterReadings.id });
+    return rows.length > 0;
   }
 }
 
