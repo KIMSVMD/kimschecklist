@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2, Pencil, Trash2, Check, X, Zap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { POWER_METER_BRANCHES, POWER_METER_NAMES, meterName } from "@shared/power-meter";
+import { POWER_METER_BRANCHES, POWER_METER_NAMES, POWER_PRICE_PER_KWH, meterName } from "@shared/power-meter";
 import {
   usePowerMeterReadings, useSavePowerMeterReading, useDeletePowerMeterReading,
   toDateKey, parseMeterInput, formatMeter, errorMessage,
@@ -47,6 +47,11 @@ export function PowerMeterManager() {
 
   const meterCount = POWER_METER_NAMES[branch]?.length ?? Math.max(1, ...rows.map(r => r.meters.length));
   const monthUsage = rows.reduce((a, r) => a + (r.usage ?? 0), 0);
+  // 이번 달 예상 금액 (estimate): average daily usage so far × days in the month × 단가.
+  const usageDays = rows.filter(r => r.usage != null).length;
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const dailyAvg = usageDays ? monthUsage / usageDays : 0;
+  const estimatedCost = Math.round(dailyAvg * daysInMonth * POWER_PRICE_PER_KWH);
 
   const shiftMonth = (d: number) => {
     const m = new Date(year, month - 1 + d, 1);
@@ -118,16 +123,23 @@ export function PowerMeterManager() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         <div className="rounded-xl border border-border p-3">
           <p className="text-xs text-muted-foreground">입력한 날</p>
-          <p className="text-xl font-black">{rows.length}일</p>
+          <p className="text-lg md:text-xl font-black">{rows.length}일</p>
         </div>
         <div className="rounded-xl border border-border p-3">
-          <p className="text-xs text-muted-foreground">이번 달 사용량 (합계)</p>
-          <p className="text-xl font-black">{formatMeter(monthUsage)} <span className="text-sm font-bold text-muted-foreground">kWh</span></p>
+          <p className="text-xs text-muted-foreground">이번 달 사용량</p>
+          <p className="text-[15px] md:text-xl font-black leading-tight break-all">{formatMeter(monthUsage)} <span className="text-xs md:text-sm font-bold text-muted-foreground">kWh</span></p>
+        </div>
+        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3" data-testid="card-power-estimate">
+          <p className="text-xs text-muted-foreground">이번 달 예상 금액</p>
+          <p className="text-[15px] md:text-xl font-black leading-tight break-all">{usageDays ? `${estimatedCost.toLocaleString('ko-KR')}원` : '-'}</p>
         </div>
       </div>
+      <p className="text-xs text-muted-foreground -mt-2">
+        ※ 예상 금액은 <b>추정치</b>예요. 하루 평균 사용량 {usageDays ? `${formatMeter(dailyAvg)} kWh` : '-'} × {month}월 {daysInMonth}일 × kWh당 {POWER_PRICE_PER_KWH.toLocaleString('ko-KR')}원으로 계산했어요. 실제 요금(기본요금·세금 등)과 다를 수 있어요.
+      </p>
 
       {isLoading ? (
         <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>

@@ -36,3 +36,6 @@ export const POWER_METER_NAMES: Record<string, string[]> = {
 export function meterName(branch: string, i: number): string {
   return POWER_METER_NAMES[branch]?.[i] ?? `${i + 1}번 계량기`;
 }
+
+// 예상 금액 단가 (원/kWh) — an estimate only, not the real tariff.
+export const POWER_PRICE_PER_KWH = 200;
