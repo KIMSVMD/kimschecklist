@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2, Pencil, Trash2, Check, X, Zap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { POWER_METER_BRANCHES } from "@shared/power-meter";
+import { POWER_METER_BRANCHES, POWER_METER_NAMES, meterName } from "@shared/power-meter";
 import {
   usePowerMeterReadings, useSavePowerMeterReading, useDeletePowerMeterReading,
   toDateKey, parseMeterInput, formatMeter, errorMessage,
@@ -45,7 +45,7 @@ export function PowerMeterManager() {
       .filter(r => r.readingDate >= monthStart);
   }, [readings, monthStart]);
 
-  const meterCount = Math.max(1, ...rows.map(r => r.meters.length));
+  const meterCount = POWER_METER_NAMES[branch]?.length ?? Math.max(1, ...rows.map(r => r.meters.length));
   const monthUsage = rows.reduce((a, r) => a + (r.usage ?? 0), 0);
 
   const shiftMonth = (d: number) => {
@@ -57,14 +57,15 @@ export function PowerMeterManager() {
 
   const startEdit = (id: number, meters: number[]) => {
     setEditingId(id);
-    setEditValues(meters.map(String));
+    // Show a box for every meter column, even if this day was saved with fewer meters.
+    setEditValues(Array.from({ length: Math.max(meterCount, meters.length) }, (_, i) => (meters[i] != null ? String(meters[i]) : "")));
   };
 
   const saveEdit = (readingDate: string, staffName: string | null) => {
     const parsed = editValues.map(parseMeterInput);
     const bad = parsed.findIndex(n => n == null);
     if (bad >= 0) {
-      toast({ title: `${bad + 1}번 계량기 숫자를 확인해주세요`, variant: "destructive" });
+      toast({ title: `${meterName(branch, bad)} 숫자를 확인해주세요`, variant: "destructive" });
       return;
     }
     save.mutate(
@@ -141,11 +142,11 @@ export function PowerMeterManager() {
             <thead className="bg-muted/60 text-xs text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 text-left whitespace-nowrap">날짜</th>
-                {Array.from({ length: meterCount }, (_, i) => (
-                  <th key={i} className="px-3 py-2 text-right whitespace-nowrap">{i + 1}번 계량기 (kWh)</th>
-                ))}
                 <th className="px-3 py-2 text-right whitespace-nowrap">합계 (kWh)</th>
                 <th className="px-3 py-2 text-right whitespace-nowrap">전날 대비 사용량 (kWh)</th>
+                {Array.from({ length: meterCount }, (_, i) => (
+                  <th key={i} className="px-3 py-2 text-right whitespace-nowrap">{meterName(branch, i)} (kWh)</th>
+                ))}
                 <th className="px-3 py-2 text-left whitespace-nowrap">입력자</th>
                 <th className="px-3 py-2" />
               </tr>
@@ -156,6 +157,11 @@ export function PowerMeterManager() {
                 return (
                   <tr key={r.id} className="border-t border-border">
                     <td className="px-3 py-2 whitespace-nowrap font-semibold">{dateLabel(r.readingDate)}</td>
+                    <td className="px-3 py-2 text-right font-bold whitespace-nowrap">{formatMeter(r.total)}</td>
+                    <td className={`px-3 py-2 text-right whitespace-nowrap ${r.usage != null && r.usage < 0 ? 'text-red-600 font-bold' : ''}`}>
+                      {r.usage == null ? '-' : formatMeter(r.usage)}
+                      {r.usage != null && r.usage < 0 && <span className="ml-1 text-[10px]">확인 필요</span>}
+                    </td>
                     {Array.from({ length: meterCount }, (_, i) => (
                       <td key={i} className="px-3 py-2 text-right whitespace-nowrap">
                         {editing && i < editValues.length ? (
@@ -171,11 +177,6 @@ export function PowerMeterManager() {
                         )}
                       </td>
                     ))}
-                    <td className="px-3 py-2 text-right font-bold whitespace-nowrap">{formatMeter(r.total)}</td>
-                    <td className={`px-3 py-2 text-right whitespace-nowrap ${r.usage != null && r.usage < 0 ? 'text-red-600 font-bold' : ''}`}>
-                      {r.usage == null ? '-' : formatMeter(r.usage)}
-                      {r.usage != null && r.usage < 0 && <span className="ml-1 text-[10px]">확인 필요</span>}
-                    </td>
                     <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{r.staffName || '-'}</td>
                     <td className="px-3 py-2 whitespace-nowrap text-right">
                       {editing ? (

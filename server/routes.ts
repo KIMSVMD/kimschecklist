@@ -2,7 +2,7 @@ import type { MiniApp, Request, Response, NextFunction } from "./http-shim";
 import { storage, type CleaningInspectionFilters } from "./storage";
 import { db } from "./db";
 import { api } from "../shared/routes";
-import { insertGuideSchema, insertProductSchema, insertCleaningSchema, insertCleaningMonitoringFeedbackSchema, insertCleaningDraftSchema, insertCleaningItemGuideSchema, staffScoreNotifications, insertPowerMeterReadingSchema, POWER_METER_BRANCHES, koreaToday } from "../shared/schema";
+import { insertGuideSchema, insertProductSchema, insertCleaningSchema, insertCleaningMonitoringFeedbackSchema, insertCleaningDraftSchema, insertCleaningItemGuideSchema, staffScoreNotifications, insertPowerMeterReadingSchema, POWER_METER_BRANCHES, POWER_METER_NAMES, koreaToday } from "../shared/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { z } from "zod";
 import jwt from "jsonwebtoken";
@@ -913,6 +913,8 @@ export function registerRoutes(app: MiniApp): void {
       if (!verifyAdminToken(req)) {
         if (!POWER_METER_BRANCHES.includes(input.branch)) return res.status(403).json({ message: "이 점포는 전력량 입력이 열려 있지 않습니다" });
         if (input.readingDate !== koreaToday()) return res.status(403).json({ message: "오늘 날짜만 입력할 수 있습니다" });
+        const fixed = POWER_METER_NAMES[input.branch];
+        if (fixed && input.meters.length !== fixed.length) return res.status(400).json({ message: `계량기 ${fixed.length}개를 모두 입력해주세요` });
       }
       res.json(await storage.upsertPowerMeterReading(input));
     } catch (err) {

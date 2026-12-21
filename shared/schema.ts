@@ -262,7 +262,7 @@ export const staffScoreNotifications = pgTable("staff_score_notifications", {
 export type StaffScoreNotification = typeof staffScoreNotifications.$inferSelect;
 
 // ── 전력량 (power meter) ─────────────────────────────────────────────────────
-export { POWER_METER_BRANCHES, koreaToday } from "./power-meter";
+export { POWER_METER_BRANCHES, POWER_METER_NAMES, koreaToday } from "./power-meter";
 
 // One row per branch per day: the reading of each meter, in order (index 0 = 1번 계량기).
 // readingDate is the Korea-time calendar day, 'YYYY-MM-DD'. Saving again on the same day overwrites it.
