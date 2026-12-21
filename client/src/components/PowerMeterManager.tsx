@@ -124,7 +124,7 @@ export function PowerMeterManager() {
         </div>
         <div className="rounded-xl border border-border p-3">
           <p className="text-xs text-muted-foreground">이번 달 사용량 (합계)</p>
-          <p className="text-xl font-black">{formatMeter(monthUsage)}</p>
+          <p className="text-xl font-black">{formatMeter(monthUsage)} <span className="text-sm font-bold text-muted-foreground">kWh</span></p>
         </div>
       </div>
 
@@ -142,10 +142,10 @@ export function PowerMeterManager() {
               <tr>
                 <th className="px-3 py-2 text-left whitespace-nowrap">날짜</th>
                 {Array.from({ length: meterCount }, (_, i) => (
-                  <th key={i} className="px-3 py-2 text-right whitespace-nowrap">{i + 1}번 계량기</th>
+                  <th key={i} className="px-3 py-2 text-right whitespace-nowrap">{i + 1}번 계량기 (kWh)</th>
                 ))}
-                <th className="px-3 py-2 text-right whitespace-nowrap">합계</th>
-                <th className="px-3 py-2 text-right whitespace-nowrap">전날 대비 사용량</th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">합계 (kWh)</th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">전날 대비 사용량 (kWh)</th>
                 <th className="px-3 py-2 text-left whitespace-nowrap">입력자</th>
                 <th className="px-3 py-2" />
               </tr>

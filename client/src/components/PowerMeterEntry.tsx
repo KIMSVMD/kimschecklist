@@ -89,18 +89,21 @@ export function PowerMeterEntry({ branch }: { branch: string }) {
                 </button>
               )}
             </div>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={v}
-              onChange={e => setValue(i, e.target.value)}
-              placeholder="계량기 숫자"
-              className="w-full h-12 rounded-xl border border-border px-4 text-lg font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#006341]"
-              data-testid={`input-meter-${i + 1}`}
-            />
+            <div className="relative">
+              <input
+                type="text"
+                inputMode="decimal"
+                value={v}
+                onChange={e => setValue(i, e.target.value)}
+                placeholder="계량기 숫자"
+                className="w-full h-12 rounded-xl border border-border pl-4 pr-14 text-lg font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#006341]"
+                data-testid={`input-meter-${i + 1}`}
+              />
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground pointer-events-none">kWh</span>
+            </div>
             {previous?.meters[i] != null && (
               <p className="text-xs text-muted-foreground">
-                지난 기록 ({previous.readingDate.slice(5).replace("-", "/")}): {formatMeter(previous.meters[i])}
+                지난 기록 ({previous.readingDate.slice(5).replace("-", "/")}): {formatMeter(previous.meters[i])} kWh
               </p>
             )}
             {lower[i] && (
