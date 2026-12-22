@@ -58,6 +58,8 @@ export function parseMeterInput(v: string): number | null {
   return Number(s);
 }
 
+export const isBlank = (v: string) => v.replace(/[,\s]/g, "") === "";
+
 export function formatMeter(n: number | null | undefined): string {
   if (n == null) return "-";
   return n.toLocaleString("ko-KR", { maximumFractionDigits: 2 });

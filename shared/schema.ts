@@ -270,7 +270,7 @@ export const powerMeterReadings = pgTable("power_meter_readings", {
   id: serial("id").primaryKey(),
   branch: text("branch").notNull(),
   readingDate: text("reading_date").notNull(),
-  meters: jsonb("meters").$type<number[]>().notNull(),
+  meters: jsonb("meters").$type<(number | null)[]>().notNull(), // null = not read yet that day
   staffName: text("staff_name"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -279,8 +279,10 @@ export const powerMeterReadings = pgTable("power_meter_readings", {
 export const insertPowerMeterReadingSchema = z.object({
   branch: z.string().min(1),
   readingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "날짜 형식이 올바르지 않습니다"),
-  meters: z.array(z.number().finite().nonnegative("계량기 숫자는 0 이상이어야 합니다"))
-    .min(1, "계량기를 1개 이상 입력해주세요").max(50),
+  // A blank meter is null, so a store can save the meters it has read and fill the rest later.
+  meters: z.array(z.number().finite().nonnegative("계량기 숫자는 0 이상이어야 합니다").nullable())
+    .min(1).max(50)
+    .refine(ms => ms.some(m => m != null), "계량기 숫자를 1개 이상 입력해주세요"),
   staffName: z.string().max(50).nullish(),
 });
 

@@ -4,13 +4,13 @@ import { useToast } from "@/hooks/use-toast";
 import { POWER_METER_BRANCHES, POWER_METER_NAMES, POWER_PRICE_PER_KWH, meterName } from "@shared/power-meter";
 import {
   usePowerMeterReadings, useSavePowerMeterReading, useDeletePowerMeterReading,
-  toDateKey, parseMeterInput, formatMeter, errorMessage,
+  toDateKey, parseMeterInput, formatMeter, errorMessage, isBlank,
 } from "@/hooks/use-power-meter";
 
 const BRANCHES = ['강남', '강서', '야탑', '불광', '송파', '부천', '평촌', '분당', '신구로', '구의', '유성', '일산', '수성', '광명', '쇼핑', '산본', '동수원', '해운대', '부산대', '괴정', '인천', '고잔', '중계', '청주', '김포'];
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
-const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
+const sum = (ns: (number | null)[]) => ns.reduce<number>((a, b) => a + (b ?? 0), 0);
 
 // 관리자 모드 → 전력량 관리: one store, one month of daily readings, with each day's usage
 // (today's total minus the previous reading's total). Admins can correct or delete a day.
@@ -34,13 +34,19 @@ export function PowerMeterManager() {
 
   const rows = useMemo(() => {
     const sorted = [...readings].sort((a, b) => a.readingDate.localeCompare(b.readingDate));
+    // Usage per meter = this reading − that meter's latest earlier reading; the day's usage is the
+    // sum over meters read on both. A meter left blank simply carries its last reading forward.
+    const last: (number | null)[] = [];
     return sorted
-      .map((r, i) => {
-        const prev = i > 0 ? sorted[i - 1] : undefined;
+      .map(r => {
         const total = sum(r.meters);
-        // Usage only when the meter count matches the previous reading; otherwise totals aren't comparable.
-        const usage = prev && prev.meters.length === r.meters.length ? total - sum(prev.meters) : null;
-        return { ...r, total, usage, prevDate: prev?.readingDate };
+        let usage: number | null = null;
+        r.meters.forEach((m, i) => {
+          if (m != null && last[i] != null) usage = (usage ?? 0) + (m - (last[i] as number));
+        });
+        r.meters.forEach((m, i) => { if (m != null) last[i] = m; });
+        const filled = r.meters.filter(m => m != null).length;
+        return { ...r, total, usage: usage as number | null, filled };
       })
       .filter(r => r.readingDate >= monthStart);
   }, [readings, monthStart]);
@@ -60,7 +66,7 @@ export function PowerMeterManager() {
     setEditingId(null);
   };
 
-  const startEdit = (id: number, meters: number[]) => {
+  const startEdit = (id: number, meters: (number | null)[]) => {
     setEditingId(id);
     // Show a box for every meter column, even if this day was saved with fewer meters.
     setEditValues(Array.from({ length: Math.max(meterCount, meters.length) }, (_, i) => (meters[i] != null ? String(meters[i]) : "")));
@@ -68,13 +74,13 @@ export function PowerMeterManager() {
 
   const saveEdit = (readingDate: string, staffName: string | null) => {
     const parsed = editValues.map(parseMeterInput);
-    const bad = parsed.findIndex(n => n == null);
+    const bad = editValues.findIndex((v, i) => !isBlank(v) && parsed[i] == null);
     if (bad >= 0) {
       toast({ title: `${meterName(branch, bad)} 숫자를 확인해주세요`, variant: "destructive" });
       return;
     }
     save.mutate(
-      { branch, readingDate, meters: parsed as number[], staffName },
+      { branch, readingDate, meters: parsed, staffName },
       {
         onSuccess: () => { setEditingId(null); toast({ title: "수정했어요" }); },
         onError: err => toast({ title: "수정하지 못했어요", description: errorMessage(err), variant: "destructive" }),
@@ -169,7 +175,14 @@ export function PowerMeterManager() {
                 return (
                   <tr key={r.id} className="border-t border-border">
                     <td className="px-3 py-2 whitespace-nowrap font-semibold">{dateLabel(r.readingDate)}</td>
-                    <td className="px-3 py-2 text-right font-bold whitespace-nowrap">{formatMeter(r.total)}</td>
+                    <td className="px-3 py-2 text-right font-bold whitespace-nowrap">
+                      {formatMeter(r.total)}
+                      {r.filled < meterCount && (
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold" title="아직 입력하지 않은 계량기가 있어요">
+                          {r.filled}/{meterCount} 입력
+                        </span>
+                      )}
+                    </td>
                     <td className={`px-3 py-2 text-right whitespace-nowrap ${r.usage != null && r.usage < 0 ? 'text-red-600 font-bold' : ''}`}>
                       {r.usage == null ? '-' : formatMeter(r.usage)}
                       {r.usage != null && r.usage < 0 && <span className="ml-1 text-[10px]">확인 필요</span>}
@@ -220,7 +233,7 @@ export function PowerMeterManager() {
         </div>
       )}
       <p className="text-xs text-muted-foreground">
-        전날 대비 사용량 = 그날 합계 − 바로 전 기록의 합계. 계량기 개수가 바뀐 날은 비교하지 않아요(-).
+        전날 대비 사용량 = 계량기마다 (그날 숫자 − 그 계량기의 바로 전 숫자)를 더한 값이에요. 비어 있는 계량기는 빼고 계산하고, 다음에 입력하면 그날까지 쓴 양이 한꺼번에 잡혀요.
       </p>
     </div>
   );

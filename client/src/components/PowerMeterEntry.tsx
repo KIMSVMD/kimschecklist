@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Zap, Plus, X, Loader2, CheckCircle2, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
-  usePowerMeterReadings, useSavePowerMeterReading, toDateKey, parseMeterInput, formatMeter, errorMessage,
+  usePowerMeterReadings, useSavePowerMeterReading, toDateKey, parseMeterInput, formatMeter, errorMessage, isBlank,
 } from "@/hooks/use-power-meter";
 import { POWER_METER_NAMES, meterName } from "@shared/power-meter";
 
@@ -45,17 +45,28 @@ export function PowerMeterEntry({ branch }: { branch: string }) {
   const removeMeter = (i: number) => setValues(vs => vs!.filter((_, j) => j !== i));
 
   const onSave = () => {
-    const missing = parsed.findIndex(n => n == null);
-    if (missing >= 0) {
-      toast({ title: `${meterName(branch, missing)} 숫자를 확인해주세요`, description: "숫자만 입력할 수 있어요.", variant: "destructive" });
+    // Blank boxes are fine (saved as "not read yet"); only text that isn't a number is an error.
+    const bad = values.findIndex((v, i) => !isBlank(v) && parsed[i] == null);
+    if (bad >= 0) {
+      toast({ title: `${meterName(branch, bad)} 숫자를 확인해주세요`, description: "숫자만 입력할 수 있어요.", variant: "destructive" });
+      return;
+    }
+    const filled = parsed.filter(n => n != null).length;
+    if (filled === 0) {
+      toast({ title: "계량기 숫자를 1개 이상 입력해주세요", variant: "destructive" });
       return;
     }
     let staffName: string | null = null;
     try { staffName = sessionStorage.getItem(`registrantName_${branch}`); } catch {}
     save.mutate(
-      { branch, readingDate: today, meters: parsed as number[], staffName },
+      { branch, readingDate: today, meters: parsed, staffName },
       {
-        onSuccess: () => toast({ title: "전력량을 저장했어요", description: `${branch}점 · ${today}` }),
+        onSuccess: () => toast({
+          title: "전력량을 저장했어요",
+          description: filled < values.length
+            ? `${filled}/${values.length}개 저장 · 나머지는 나중에 입력하고 다시 저장하세요`
+            : `${branch}점 · ${today}`,
+        }),
         onError: err => toast({ title: "저장하지 못했어요", description: errorMessage(err), variant: "destructive" }),
       },
     );
