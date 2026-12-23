@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2, Pencil, Trash2, Check, X, Zap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { POWER_METER_BRANCHES, POWER_METER_NAMES, POWER_PRICE_PER_KWH, meterName } from "@shared/power-meter";
+import { POWER_METER_BRANCHES, POWER_METER_MULTIPLIERS, POWER_METER_NAMES, POWER_PRICE_PER_KWH, meterMultiplier, meterName } from "@shared/power-meter";
 import {
   usePowerMeterReadings, useSavePowerMeterReading, useDeletePowerMeterReading,
   toDateKey, parseMeterInput, formatMeter, errorMessage, isBlank,
@@ -9,8 +9,6 @@ import {
 
 const BRANCHES = ['강남', '강서', '야탑', '불광', '송파', '부천', '평촌', '분당', '신구로', '구의', '유성', '일산', '수성', '광명', '쇼핑', '산본', '동수원', '해운대', '부산대', '괴정', '인천', '고잔', '중계', '청주', '김포'];
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-
-const sum = (ns: (number | null)[]) => ns.reduce<number>((a, b) => a + (b ?? 0), 0);
 
 // 관리자 모드 → 전력량 관리: one store, one month of daily readings, with each day's usage
 // (today's total minus the previous reading's total). Admins can correct or delete a day.
@@ -39,17 +37,17 @@ export function PowerMeterManager() {
     const last: (number | null)[] = [];
     return sorted
       .map(r => {
-        const total = sum(r.meters);
+        const total = r.meters.reduce<number>((a, m, i) => a + (m ?? 0) * meterMultiplier(branch, i), 0);
         let usage: number | null = null;
         r.meters.forEach((m, i) => {
-          if (m != null && last[i] != null) usage = (usage ?? 0) + (m - (last[i] as number));
+          if (m != null && last[i] != null) usage = (usage ?? 0) + (m - (last[i] as number)) * meterMultiplier(branch, i);
         });
         r.meters.forEach((m, i) => { if (m != null) last[i] = m; });
         const filled = r.meters.filter(m => m != null).length;
         return { ...r, total, usage: usage as number | null, filled };
       })
       .filter(r => r.readingDate >= monthStart);
-  }, [readings, monthStart]);
+  }, [readings, monthStart, branch]);
 
   const meterCount = POWER_METER_NAMES[branch]?.length ?? Math.max(1, ...rows.map(r => r.meters.length));
   const monthUsage = rows.reduce((a, r) => a + (r.usage ?? 0), 0);
@@ -163,7 +161,12 @@ export function PowerMeterManager() {
                 <th className="px-3 py-2 text-right whitespace-nowrap">합계 (kWh)</th>
                 <th className="px-3 py-2 text-right whitespace-nowrap">전날 대비 사용량 (kWh)</th>
                 {Array.from({ length: meterCount }, (_, i) => (
-                  <th key={i} className="px-3 py-2 text-right whitespace-nowrap">{meterName(branch, i)} (kWh)</th>
+                  <th key={i} className="px-3 py-2 text-right whitespace-nowrap">
+                    {meterName(branch, i)} (kWh)
+                    {meterMultiplier(branch, i) !== 1 && (
+                      <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold whitespace-nowrap">{meterMultiplier(branch, i)}배율</span>
+                    )}
+                  </th>
                 ))}
                 <th className="px-3 py-2 text-left whitespace-nowrap">입력자</th>
                 <th className="px-3 py-2" />
@@ -234,6 +237,7 @@ export function PowerMeterManager() {
       )}
       <p className="text-xs text-muted-foreground">
         전날 대비 사용량 = 계량기마다 (그날 숫자 − 그 계량기의 바로 전 숫자)를 더한 값이에요. 비어 있는 계량기는 빼고 계산하고, 다음에 입력하면 그날까지 쓴 양이 한꺼번에 잡혀요.
+        {POWER_METER_MULTIPLIERS[branch] && ' 배율 표시가 있는 계량기는 칸에는 계량기에 적힌 숫자를 그대로 보여주고, 합계·사용량·예상 금액에는 배율을 곱해서 계산해요.'}
       </p>
     </div>
   );

@@ -4,7 +4,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   usePowerMeterReadings, useSavePowerMeterReading, toDateKey, parseMeterInput, formatMeter, errorMessage, isBlank,
 } from "@/hooks/use-power-meter";
-import { POWER_METER_NAMES, meterName } from "@shared/power-meter";
+import { POWER_METER_NAMES, meterMultiplier, meterName } from "@shared/power-meter";
 
 const FONT = { fontFamily: "'Pretendard', sans-serif" };
 
@@ -94,6 +94,9 @@ export function PowerMeterEntry({ branch }: { branch: string }) {
               <span className="font-bold text-sm">
                 {fixedNames && <span className="mr-1.5 text-muted-foreground">{i + 1}.</span>}
                 {meterName(branch, i)}
+                {meterMultiplier(branch, i) !== 1 && (
+                  <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold whitespace-nowrap">{meterMultiplier(branch, i)}배율</span>
+                )}
               </span>
               {!fixedNames && values.length > 1 && (
                 <button

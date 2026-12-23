@@ -37,5 +37,18 @@ export function meterName(branch: string, i: number): string {
   return POWER_METER_NAMES[branch]?.[i] ?? `${i + 1}번 계량기`;
 }
 
+// 배율: actual kWh = the number on the meter × this. Meters not listed here are ×1.
+// Readings are stored as shown on the meter; the multiplier is applied only when calculating.
+export const POWER_METER_MULTIPLIERS: Record<string, Record<string, number>> = {
+  '강서': {
+    'B1 B EPS LE': 30,
+    'B1 B EPS UPS-B': 30,
+  },
+};
+
+export function meterMultiplier(branch: string, i: number): number {
+  return POWER_METER_MULTIPLIERS[branch]?.[meterName(branch, i)] ?? 1;
+}
+
 // 예상 금액 단가 (원/kWh) — an estimate only, not the real tariff.
 export const POWER_PRICE_PER_KWH = 200;
